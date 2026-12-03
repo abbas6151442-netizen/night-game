@@ -24,16 +24,20 @@ func terrain(_ w: Float, _ l: Float, _ nx: Int, _ nz: Int, _ uv: Float, _ f: (Fl
                        elements: [SCNGeometryElement(indices: idx, primitiveType: .triangles)])
 }
 
-// everything from the second part of the game (stage 7 and up) lives here
+// stages 7 and up: 7 forest, 8 field with the big monster, 9 corridor (Part3), 10 dialogue and credits (Part3)
 extension GameView {
     func buildExtra(_ sc: SCNScene) {
+        xn = [:]; xf = [:]
         switch night {
         case 7: build7(sc)
         case 8: build8(sc); spawnBig()
+        case 9: build9(sc)
+        case 10: build10(sc)
         default: break
         }
     }
     func extraEntry(_ quick: Bool) {
+        if night == 10 { startDialogue(); return }
         if quick { cover.alpha = 0; state = 1 } else {
             UIView.animate(withDuration: 1) { self.cover.alpha = 0 }
             after(1) { self.state = 1 }
@@ -46,6 +50,10 @@ extension GameView {
             if let m = monster { leadBig(m, dt) }
             if nz < -41 && state == 1 { arrive() }
         }
+        if night == 9 {
+            if nz < -46 && xf["spoke"] == nil && state == 1 { statueSpeaks() }
+            if nz < -54.5 && xf["open"] != nil && state == 1 { enterLight() }
+        }
     }
 
     // the look changes from stage to stage
@@ -54,6 +62,8 @@ extension GameView {
         switch night {
         case 7: tOp = 0; scn = 0; fr = 0; bl = 0.1; sat = 1.05; gr = 0.1; vg = 0.2; rw = 520
         case 8: tOp = 0; scn = 0; fr = 0; bl = 0.12; sat = 1.2; gr = 0.15; vg = 0.15; rw = 440
+        case 9: tOp = 0.1; scn = 0.4; fr = 0.4; bl = 0.25; sat = 0.8; gr = 0.3; vg = 0.8; rw = 300
+        case 10: tOp = 0; scn = 0; fr = 0; bl = 0.9; sat = 1.1; gr = 0.1; vg = 0; rw = 420
         default: break
         }
         let k: CGFloat = fxOn ? 1 : 0
@@ -62,6 +72,7 @@ extension GameView {
             c.saturation = 1 + (sat - 1) * k; c.grainIntensity = gr * k; c.colorFringeStrength = fr * k
             c.vignettingIntensity = vg * k; c.bloomIntensity = bl * k
         }
+        ui.layer.borderWidth = night == 9 ? 6 : 0; ui.layer.borderColor = UIColor(red: 0.5, green: 0.04, blue: 0.06, alpha: 1).cgColor
         renderW = rw; setNeedsLayout()
     }
 
@@ -80,16 +91,17 @@ extension GameView {
         let g = SCNNode(geometry: terrain(170, 170, 68, 68, 42, hgt)); g.geometry?.firstMaterial = gm; R.addChildNode(g)
         var sd: UInt32 = 11
         func rnd() -> Float { sd = sd &* 1664525 &+ 1013904223; return Float(sd >> 8) / Float(1 << 24) }
-        func flat(_ name: String, _ h: CGFloat, _ x: Float, _ z: Float) {
+        @discardableResult func flat(_ name: String, _ h: CGFloat, _ x: Float, _ z: Float) -> SCNNode {
             let im = img(name, "png"), w = h * (im?.size.width ?? 1) / (im?.size.height ?? 1)
             let n = SCNNode(geometry: SCNPlane(width: w, height: h)); n.geometry?.firstMaterial = mat(.white, lit: false)
             if let i = im { n.geometry?.firstMaterial?.diffuse.contents = i }
             n.position = SCNVector3(x, hgt(x, z) + Float(h) / 2 - 0.2, z)
             let bc = SCNBillboardConstraint(); bc.freeAxes = .Y; n.constraints = [bc]; R.addChildNode(n)
+            return n
         }
         for _ in 0..<90 { let sg: Float = rnd() < 0.5 ? -1 : 1; flat("pine2", CGFloat(9 + rnd() * 5), sg * (6 + rnd() * 62), -6 - rnd() * 100) }
         for _ in 0..<40 { flat("pine2", CGFloat(10 + rnd() * 5), -60 + rnd() * 120, -80 - rnd() * 40) }
-        flat("lone", 6.5, 0, -40)
+        xn["tree"] = flat("lone", 6.5, 0, -40)
         addLight(.ambient, 900, .white, to: R, at: SCNVector3Zero)
         rig.position = SCNVector3(0, 1.6, 0)
     }
@@ -130,20 +142,33 @@ extension GameView {
         if gap < 3 { caught() }
     }
 
-    // at the lone tree the white figure steps out and pulls him inside, to the second place
+    // at the lone tree: it is pulled inward with its sound, the long-necked creature comes out, it gets dark, it bites and drags him in
     func pull() {
-        state = 2; jv = .zero; _ = Snd.play("sting", 0.8)
-        let h: CGFloat = 1.9, w = h * tex[0].size.width / tex[0].size.height
-        let m = SCNMaterial(); m.lightingModel = .constant; m.isDoubleSided = true; m.diffuse.contents = tex[0]
-        let n = SCNNode(geometry: SCNPlane(width: w, height: h)); n.geometry?.firstMaterial = m
-        n.position = SCNVector3(0.9, 0.95, -38.8)
-        let bc = SCNBillboardConstraint(); bc.freeAxes = .Y; n.constraints = [bc]
-        sv.scene?.rootNode.addChildNode(n)
-        after(0.9) { self.rig.runAction(.move(to: SCNVector3(0.2, 1.4, -39.5), duration: 1.3)) }
-        after(1.7) { UIView.animate(withDuration: 0.7) { self.cover.alpha = 1 } }
-        after(2.8) { self.night = 8; self.begin() }
+        state = 2; jv = .zero
+        _ = Snd.play("treesnd", 1)
+        xn["tree"]?.runAction(.group([.scale(to: 0.04, duration: 1.7), .moveBy(x: 0, y: -1.5, z: 0, duration: 1.7)]))
+        after(1.8) {
+            let h: CGFloat = 5.5, im = img("snake", "png"), w = h * (im?.size.width ?? 1) / (im?.size.height ?? 2)
+            let m = SCNMaterial(); m.lightingModel = .constant; m.isDoubleSided = true; m.diffuse.contents = im ?? UIColor.red
+            let n = SCNNode(geometry: SCNPlane(width: w, height: h)); n.geometry?.firstMaterial = m
+            n.position = SCNVector3(0, 2.7, -40); n.scale = SCNVector3(0.2, 0.2, 0.2)
+            let bc = SCNBillboardConstraint(); bc.freeAxes = .Y; n.constraints = [bc]
+            self.sv.scene?.rootNode.addChildNode(n); self.xn["snake"] = n
+            n.runAction(.scale(to: 1, duration: 0.5))
+            _ = Snd.play("sting", 1)
+            UIView.animate(withDuration: 3) { self.cover.alpha = 0.9 }
+        }
+        after(3.6) {
+            self.xn["snake"]?.runAction(.group([.move(to: SCNVector3(0, 1.8, self.rig.position.z - 0.9), duration: 0.45), .scale(to: 1.5, duration: 0.45)]))
+            self.shake = 0.12; _ = Snd.play("thud", 1)
+        }
+        after(4.2) {
+            UIView.animate(withDuration: 0.5) { self.cover.alpha = 1 }
+            self.rig.runAction(.move(to: SCNVector3(0, 1.4, -40.5), duration: 0.8))
+        }
+        after(5.4) { self.night = 8; self.begin() }
     }
-    // reaching the hut: the third picture with a calm sound, then the end card
+    // reaching the hut: the third picture with a calm sound, then the corridor
     func arrive() {
         state = 2; chase?.stop(); jv = .zero; near = 0
         UIView.animate(withDuration: 1) { self.cover.alpha = 1 }
@@ -152,11 +177,6 @@ extension GameView {
             UIView.animate(withDuration: 1.5) { self.pic.alpha = 1 }
             self.bgm?.stop(); self.bgm = Snd.play("calm", 0.8, loop: true)
         }
-        after(10) { self.finish() }
-    }
-    func finish() {
-        UIView.animate(withDuration: 1) { self.pic.alpha = 0 }
-        after(1.2) { self.label.textColor = .white; self.card(T("end")) }
-        after(5) { self.quit() }
+        after(8) { self.pic.alpha = 0; self.night = 9; self.begin() }
     }
 }
