@@ -63,7 +63,7 @@ extension GameView {
         case 7: tOp = 0; scn = 0; fr = 0; bl = 0.1; sat = 1.05; gr = 0.1; vg = 0.2; rw = 520
         case 8: tOp = 0; scn = 0; fr = 0; bl = 0.12; sat = 1.2; gr = 0.15; vg = 0.15; rw = 440
         case 9: tOp = 0.1; scn = 0.4; fr = 0.4; bl = 0.25; sat = 0.8; gr = 0.3; vg = 0.8; rw = 300
-        case 10: tOp = 0; scn = 0; fr = 0; bl = 0.9; sat = 1.1; gr = 0.1; vg = 0; rw = 420
+        case 10: tOp = 0; scn = 0; fr = 0; bl = 0.2; sat = 1; gr = 0.1; vg = 0.1; rw = 420
         default: break
         }
         let k: CGFloat = fxOn ? 1 : 0
@@ -121,7 +121,7 @@ extension GameView {
         rig.position = SCNVector3(0, 1.6, 0)
     }
 
-    // the big thin monster starts far behind you and runs after you
+    // the big thin monster starts far behind you and runs after you, with giant footsteps
     func spawnBig() {
         let h: CGFloat = 9, im = img("bigm", "png"), w = h * (im?.size.width ?? 1) / (im?.size.height ?? 2)
         let m = SCNMaterial(); m.lightingModel = .constant; m.isDoubleSided = true; m.diffuse.contents = im ?? UIColor.brown
@@ -129,16 +129,16 @@ extension GameView {
         n.position = SCNVector3(0, 4.5, 38)
         let bc = SCNBillboardConstraint(); bc.freeAxes = .Y; n.constraints = [bc]
         sv.scene?.rootNode.addChildNode(n); monster = n; mdir = 1
-        chase = Snd.play("chase", 0, loop: true)
     }
     func leadBig(_ m: SCNNode, _ dt: Float) {
-        ft += dt; cf = min(1, cf + dt * 0.25)
+        ft += dt
         let p = rig.position
         let z = m.position.z - 4.6 * dt
         m.position = SCNVector3(p.x * 0.3, 4.5 + abs(sin(ft * 8)) * 0.25, z)
         let gap = z - p.z
         near = max(0, min(1, 1 - gap / 30))
-        chase?.volume = vol * cf * near
+        xf["stp"] = (xf["stp"] ?? 0) - dt
+        if (xf["stp"] ?? 0) <= 0 { xf["stp"] = 0.42; _ = Snd.play("giant", min(1, 0.2 + near)); shake = max(shake, 0.02 + near * 0.05) }
         if gap < 3 { caught() }
     }
 
@@ -146,12 +146,12 @@ extension GameView {
     func pull() {
         state = 2; jv = .zero
         _ = Snd.play("treesnd", 1)
-        xn["tree"]?.runAction(.group([.scale(to: 0.04, duration: 1.7), .moveBy(x: 0, y: -1.5, z: 0, duration: 1.7)]))
+        xn["tree"]?.runAction(.scale(to: 0.03, duration: 1.6))
         after(1.8) {
-            let h: CGFloat = 5.5, im = img("snake", "png"), w = h * (im?.size.width ?? 1) / (im?.size.height ?? 2)
+            let h: CGFloat = 1.8, im = img("snake", "png"), w = h * (im?.size.width ?? 1) / (im?.size.height ?? 2)
             let m = SCNMaterial(); m.lightingModel = .constant; m.isDoubleSided = true; m.diffuse.contents = im ?? UIColor.red
             let n = SCNNode(geometry: SCNPlane(width: w, height: h)); n.geometry?.firstMaterial = m
-            n.position = SCNVector3(0, 2.7, -40); n.scale = SCNVector3(0.2, 0.2, 0.2)
+            n.position = SCNVector3(0, 0.9, -40); n.scale = SCNVector3(0.2, 0.2, 0.2)
             let bc = SCNBillboardConstraint(); bc.freeAxes = .Y; n.constraints = [bc]
             self.sv.scene?.rootNode.addChildNode(n); self.xn["snake"] = n
             n.runAction(.scale(to: 1, duration: 0.5))
@@ -159,7 +159,7 @@ extension GameView {
             UIView.animate(withDuration: 3) { self.cover.alpha = 0.9 }
         }
         after(3.6) {
-            self.xn["snake"]?.runAction(.group([.move(to: SCNVector3(0, 1.8, self.rig.position.z - 0.9), duration: 0.45), .scale(to: 1.5, duration: 0.45)]))
+            self.xn["snake"]?.runAction(.group([.move(to: SCNVector3(0, 1.0, self.rig.position.z - 0.9), duration: 0.45), .scale(to: 1.3, duration: 0.45)]))
             self.shake = 0.12; _ = Snd.play("thud", 1)
         }
         after(4.2) {
