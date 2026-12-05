@@ -17,6 +17,8 @@ let TXT2: [String: (String, String)] = [
 ]
 func T2(_ k: String) -> String { let v = TXT2[k]!; return lang == "ar" ? v.1 : v.0 }
 
+var statuesPlayer: AVPlayer?
+
 extension GameView {
     // third place: the long corridor with a statue at the end, like the reference picture
     func build9(_ sc: SCNScene) {
@@ -61,49 +63,40 @@ extension GameView {
         after(1.7) { self.night = 10; self.begin() }
     }
 
-    // last place: bright light, a crowd of statues like in his video, nobody moves
+    // last place: his statues video (a still picture at first, with the dialogue), then only the song and the credits
     func build10(_ sc: SCNScene) {
-        let R = sc.rootNode
-        sc.background.contents = UIColor(red: 0.42, green: 0.68, blue: 1, alpha: 1); sc.fogEndDistance = 0; bx = 0; bz = 0
-        let gnd = SCNNode(geometry: SCNPlane(width: 200, height: 200)); gnd.geometry?.firstMaterial = mat(UIColor(red: 0.8, green: 0.88, blue: 1, alpha: 1), lit: false)
-        gnd.eulerAngles = SCNVector3(-Float.pi / 2, 0, 0); R.addChildNode(gnd)
-        let h: CGFloat = 2.1, w = h * tex[0].size.width / tex[0].size.height
-        let m = SCNMaterial(); m.lightingModel = .constant; m.isDoubleSided = true; m.diffuse.contents = tex[0]
-        for r in 0..<3 {
-            for c in 0..<13 {
-                let n = SCNNode(geometry: SCNPlane(width: w, height: h)); n.geometry?.firstMaterial = m
-                n.position = SCNVector3((Float(c) - 6) * 1.9 + Float(r % 2) * 0.95, 1.05, -12 - Float(r) * 3.5)
-                let bc = SCNBillboardConstraint(); bc.freeAxes = .Y; n.constraints = [bc]; R.addChildNode(n)
-            }
-        }
-        let sun = SCNNode(geometry: SCNPlane(width: 36, height: 36)); let sm = mat(.white, lit: false)
-        if let im = img("glow", "png") { sm.diffuse.contents = im }
-        sm.blendMode = .add; sun.geometry?.firstMaterial = sm; sun.position = SCNVector3(0, 9, -45); R.addChildNode(sun)
+        sc.background.contents = UIColor.black; bx = 0; bz = 0
         rig.position = SCNVector3(0, 1.6, 0)
     }
-    // the dialogue (no sound), then the song starts
     func startDialogue() {
-        cover.backgroundColor = .white; cover.alpha = 1
+        cover.backgroundColor = .black; cover.alpha = 1
         bgm?.stop(); bgm = nil
+        sv.isHidden = true; photo.isHidden = false; photo.layer.contents = nil
+        if let u = Bundle.main.url(forResource: "statues", withExtension: "mp4") {
+            let p = AVPlayer(url: u); p.volume = min(1, vol * 1.4); statuesPlayer = p
+            let pl = AVPlayerLayer(player: p); pl.frame = photo.bounds; pl.videoGravity = .resizeAspectFill
+            photo.layer.addSublayer(pl)
+            NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: p.currentItem, queue: .main) { [weak self] _ in self?.startEnding() }
+            p.play()
+        } else { after(30) { self.startEnding() } }
         UIView.animate(withDuration: 1.5) { self.cover.alpha = 0 }
-        let lines: [(Double, String, Double)] = [(2, "d1", 2.4), (5, "d2", 2.4), (8, "d3", 2), (10.5, "d4", 4), (15, "d5", 3.5), (19, "d6", 3), (22, "d7", 3)]
+        let lines: [(Double, String, Double)] = [(1.8, "d1", 2.4), (4.8, "d2", 2.4), (7.8, "d3", 2), (10.4, "d4", 4.2), (15, "d5", 3.4), (18.8, "d6", 2.6), (21.6, "d7", 2.4)]
         for (t, k, d) in lines { after(t) { self.showSub(T2(k), d) } }
-        after(27) { self.startEnding() }
     }
-    // only the songs (no video), with long credits rolling up
+    // the video ends: only the second song (no video) and long credits rolling up
     func startEnding() {
+        if xf["end"] != nil { return }
+        xf["end"] = 1
+        statuesPlayer?.pause(); statuesPlayer = nil
+        photo.layer.sublayers?.forEach { if $0 is AVPlayerLayer { $0.removeFromSuperlayer() } }
+        photo.isHidden = true; sub.alpha = 0
         bgm?.stop()
         cover.backgroundColor = .black; cover.alpha = 0; cover.clipsToBounds = true
         UIView.animate(withDuration: 1.5) { self.cover.alpha = 1 }
-        var players: [AVAudioPlayer] = []
-        for n in ["song1", "song2"] {
-            if let u = Bundle.main.url(forResource: n, withExtension: "m4a"), let p = try? AVAudioPlayer(contentsOf: u) {
-                p.volume = min(1, vol * 1.4); players.append(p)
-            }
+        var dur = 40.0
+        if let u = Bundle.main.url(forResource: "song2", withExtension: "m4a"), let p = try? AVAudioPlayer(contentsOf: u) {
+            p.volume = min(1, vol * 1.4); bgm = p; p.play(); dur = max(p.duration, 30)
         }
-        var t = 0.0
-        for p in players { let s = t; after(s) { self.bgm = p; p.play() }; t += p.duration }
-        let dur = max(t, 30)
         let lbl = UILabel(); lbl.numberOfLines = 0; lbl.textAlignment = .center; lbl.textColor = .white
         lbl.font = UIFont(name: "Courier-Bold", size: 17) ?? .boldSystemFont(ofSize: 17); lbl.text = T2("credits")
         let wd = cover.bounds.width - 40, sz = lbl.sizeThatFits(CGSize(width: wd, height: .greatestFiniteMagnitude))
