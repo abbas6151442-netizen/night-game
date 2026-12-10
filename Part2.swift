@@ -45,14 +45,14 @@ extension GameView {
     }
     func clampZ(_ o: Float, _ raw: Float) -> Float { night == 7 ? min(o, raw) : raw }
     func stageTick(_ nz: Float, _ dt: Float) {
-        if night == 7 && nz < -37.5 { pull() }
+        if night == 7 && nz < -38.3 { pull() }
         if night == 8 {
             if let m = monster { leadBig(m, dt) }
-            if nz < -41 && state == 1 { arrive() }
+            if nz < -42.2 && state == 1 { arrive() }
         }
         if night == 9 {
-            if nz < -46 && xf["spoke"] == nil && state == 1 { statueSpeaks() }
-            if nz < -54.5 && xf["open"] != nil && state == 1 { enterLight() }
+            if nz < -50 && xf["spoke"] == nil && state == 1 { statueSpeaks() }
+            if nz < -56.8 && xf["open"] != nil && state == 1 { enterLight() }
         }
     }
 
@@ -74,6 +74,7 @@ extension GameView {
         }
         ui.layer.borderWidth = night == 9 ? 6 : 0; ui.layer.borderColor = UIColor(red: 0.5, green: 0.04, blue: 0.06, alpha: 1).cgColor
         renderW = rw; setNeedsLayout()
+        stageExtras()
     }
 
     // first place: forest valley with real slopes, his conifers behind, his oak as the one flat tree
@@ -139,6 +140,8 @@ extension GameView {
         near = max(0, min(1, 1 - gap / 30))
         xf["stp"] = (xf["stp"] ?? 0) - dt
         if (xf["stp"] ?? 0) <= 0 { xf["stp"] = 0.42; _ = Snd.play("giant", min(1, 0.2 + near)); shake = max(shake, 0.02 + near * 0.05) }
+        xf["hb"] = (xf["hb"] ?? 0) - dt
+        if near > 0.25 && (xf["hb"] ?? 0) <= 0 { xf["hb"] = 1.0 - near * 0.5; _ = Snd.play("heart", min(1, near + 0.2)) }
         if gap < 3 { caught() }
     }
 
@@ -168,9 +171,10 @@ extension GameView {
         }
         after(5.4) { self.night = 8; self.begin() }
     }
-    // reaching the hut: the third picture with a calm sound, then the corridor
+    // reaching the hut door: the third picture with a calm sound, then the corridor
     func arrive() {
         state = 2; chase?.stop(); jv = .zero; near = 0
+        _ = Snd.play("dooropen", 0.9)
         UIView.animate(withDuration: 1) { self.cover.alpha = 1 }
         after(1.2) {
             self.pic.image = img("beak", "jpg"); self.pic.frame = self.cover.frame; self.pic.alpha = 0
