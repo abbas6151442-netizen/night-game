@@ -2,16 +2,28 @@ import UIKit
 import SceneKit
 import AVFoundation
 
-// texts of the last part: [english, arabic]
+// texts of the last part and the extra lines: [english, arabic]
 let TXT2: [String: (String, String)] = [
-    "fear": ("Don't be afraid", "لا تخف"),
-    "d1": ("Who are you?", "من أنتم؟"),
+    "fear": ("Don't be afraid.", "لا تخف."),
+    "fear2": ("We have been waiting for you.", "كنا بانتظارك."),
+    "d1": ("Who... who are you?", "من... من أنتم؟"),
     "d2": ("We are like you.", "نحن مثلك."),
-    "d3": ("How?", "كيف؟"),
-    "d4": ("We got the same illness as you, but what we found out is that it is magic.", "لقد أُصبنا بنفس مرضك، لكن الذي اكتشفناه أنه سحر."),
-    "d5": ("You turn into a statue without feeling it.", "تتحول إلى تمثال من دون أن تحس."),
-    "d6": ("We tried to help people like you,", "وحاولنا أن نساعد أشخاصًا مثلك،"),
-    "d7": ("but something stops us.", "لكن هناك شيء يمنعنا."),
+    "d3": ("Like me? How?", "مثلي؟ كيف؟"),
+    "d4": ("We were sick with the same illness.", "أُصبنا بنفس مرضك."),
+    "d5": ("The doctors found nothing... because it is not a disease. It is magic.", "الأطباء لم يجدوا شيئًا... لأنه ليس مرضًا. إنه سحر."),
+    "d6": ("You slowly turn into a statue, and you never feel it.", "تتحول ببطء إلى تمثال، ومن دون أن تحس."),
+    "d7": ("We tried to help people like you,", "حاولنا أن نساعد أمثالك،"),
+    "d8": ("but something stops us.", "لكن هناك شيء يمنعنا."),
+    "x0": ("Finally... home.", "أخيرًا... في البيت."),
+    "x1": ("Maybe tonight will be different.", "ربما تكون هذه الليلة مختلفة."),
+    "x2": ("What...? Was that a dream?", "ماذا...؟ هل كان حلمًا؟"),
+    "x3": ("Why can't anyone explain this...", "لماذا لا يستطيع أحد أن يفسر هذا..."),
+    "x4": ("Please... no dreams tonight.", "أرجوك... لا أحلام الليلة."),
+    "x5": ("It is so quiet tonight.", "الهدوء مخيف الليلة."),
+    "x6": ("Please let it be something simple.", "أتمنى أن يكون شيئًا بسيطًا."),
+    "f1": ("The same feeling again... and that lonely tree.", "نفس الإحساس مجددًا... وتلك الشجرة الوحيدة."),
+    "g1": ("Run! It is right behind me!", "اركض! إنه خلفي مباشرة!"),
+    "c1": ("Where does this path lead?", "إلى أين يؤدي هذا الطريق؟"),
     "credits": ("THE END\n\n\nTHE DREAM\n\n\nProgrammer\nAmeer\n\nEditing\nAmeer\n\nImages\nAmeer\n\nSound\nAmeer\n\nStory\nAmeer\n\nMusic\nDry Hands - C418 (Minecraft)\n\n\nMade with GitHub\non an iPhone 11\nno computer\n\n\nThank you for playing\n\n\n© tik tok : @amlxt\nAmeer\n\n\n",
                 "النهاية\n\n\nالحلم\n\n\nالمبرمج\nأمير\n\nالمونتاج\nأمير\n\nالصور\nأمير\n\nالمؤثرات الصوتية\nأمير\n\nالقصة\nأمير\n\nالموسيقى\nDry Hands - C418 (Minecraft)\n\n\nتم تطويرها باستخدام GitHub\nبواسطة جهاز iPhone 11\nبدون كمبيوتر\n\n\nشكرًا لأنك لعبت\n\n\n© tik tok : @amlxt\nأمير\n\n\n")
 ]
@@ -47,18 +59,21 @@ extension GameView {
     // the statue says "don't be afraid", steps aside, and the hidden door lights up
     func statueSpeaks() {
         xf["spoke"] = 1; state = 2; jv = .zero
-        showSub(T2("fear"), 3)
-        after(3.2) {
+        showSub(T2("fear"), 2.6)
+        after(2.8) { self.showSub(T2("fear2"), 2.4) }
+        after(3.4) {
+            _ = Snd.play("dooropen", 0.9)
             self.monster?.runAction(.moveBy(x: -2.4, y: 0, z: 0, duration: 1.2))
             if let d = self.xn["door"] { d.isHidden = false; d.opacity = 0; d.runAction(.fadeIn(duration: 1.2)) }
             self.cam.camera?.bloomIntensity = 1.0
             _ = Snd.play("sting", 0.6)
         }
-        after(4.8) { self.xf["open"] = 1; self.state = 1 }
+        after(5.2) { self.xf["open"] = 1; self.state = 1 }
     }
     // walking into the door: everything lights up
     func enterLight() {
         state = 2; jv = .zero; cover.backgroundColor = .white
+        _ = Snd.play("lightin", 1)
         UIView.animate(withDuration: 1.4) { self.cover.alpha = 1 }
         after(1.7) { self.night = 10; self.begin() }
     }
@@ -80,7 +95,7 @@ extension GameView {
             p.play()
         } else { after(30) { self.startEnding() } }
         UIView.animate(withDuration: 1.5) { self.cover.alpha = 0 }
-        let lines: [(Double, String, Double)] = [(1.8, "d1", 2.4), (4.8, "d2", 2.4), (7.8, "d3", 2), (10.4, "d4", 4.2), (15, "d5", 3.4), (18.8, "d6", 2.6), (21.6, "d7", 2.4)]
+        let lines: [(Double, String, Double)] = [(1.5, "d1", 2.2), (4, "d2", 2.2), (6.5, "d3", 2), (9, "d4", 2.6), (12, "d5", 3.6), (16, "d6", 3.2), (19.6, "d7", 2), (21.8, "d8", 2.2)]
         for (t, k, d) in lines { after(t) { self.showSub(T2(k), d) } }
     }
     // the video ends: only the second song (no video) and long credits rolling up
